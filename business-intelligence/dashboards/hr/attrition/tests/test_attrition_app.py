@@ -79,3 +79,29 @@ def test_cube_not_running_says_how_to_start_it_and_reloading_retries(
     monkeypatch.setattr(cube, "load", lambda url, query: rows())
 
     assert shown(at.run())["Exits, 12 months"] == "24"
+
+
+def test_monthly_section_warns_and_ignores_the_filters(queries: list[dict]) -> None:
+    """Whole departments, whatever is chosen below, with the retired teams note."""
+    at = open_dashboard()
+    before = at.dataframe[0].value
+
+    at.multiselect(key="department").select("A").run()
+
+    assert not at.exception
+    assert "wrong department" in at.warning[0].value
+    assert "February 2025" in at.caption[0].value
+    pd.testing.assert_frame_equal(at.dataframe[0].value, before)
+    assert set(before["department"]) == {"A", "B"}
+    assert before["over"].all()
+
+
+def test_monthly_section_needs_no_full_year(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The trailing rates wait for twelve months; the monthly ones do not."""
+    monkeypatch.setattr(cube, "load", lambda url, query: rows()[:6])
+
+    at = open_dashboard()
+
+    assert not at.exception
+    assert len(at.dataframe[0].value) == 6
+    assert "year of data" in at.info[0].value
