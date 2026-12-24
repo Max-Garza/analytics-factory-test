@@ -1,4 +1,4 @@
-"""Attrition dashboard: trailing 12-month rates from Cube.
+"""Attrition dashboard: monthly rates by department and trailing 12-month rates, from Cube.
 
 Start Cube first with ``uv run python analytics-platform/scripts/pipeline.py serve``, then run
 ``uv run python -m streamlit run business-intelligence/dashboards/hr/attrition/app.py``
@@ -8,9 +8,15 @@ import pandas as pd
 import streamlit as st
 from analytics_data import cube
 from analytics_streamlit.session import load_once
-from attrition_charts import comparison, trend
+from attrition_charts import comparison, monthly_grid, trend
+from attrition_monthly import MONTHS_SHOWN, THRESHOLD, by_department
 from attrition_rates import QUERY, TooManyRowsError, breakdown, select, to_frame, trailing
 
+RETIRED_TEAMS_NOTE = (
+    "**Departments may be partly wrong.** Some people are still recorded under a team that the "
+    "2024 reorganization retired. Until its successor is recorded, they may count in the wrong "
+    "department. Check this before acting on one department's rate."
+)
 LABELS = {"department": "Department", "level": "Job level", "location": "Location"}
 
 
@@ -22,6 +28,33 @@ def load() -> pd.DataFrame:
 def percent(value: float) -> str:
     """Show a rate, or a dash where there is none."""
     return "–" if pd.isna(value) else f"{value:.1%}"
+
+
+def show_monthly(data: pd.DataFrame, months: list[pd.Timestamp], theme: str) -> None:
+    """Draw each month's rate for whole departments, which the filters below do not change."""
+    figures = by_department(data, months)
+    st.subheader(f"Monthly voluntary attrition by department, last {MONTHS_SHOWN} months")
+    st.warning(RETIRED_TEAMS_NOTE)
+    st.caption(
+        "Each month's own rate, not scaled up to a year: people who resigned and left in the "
+        "month, divided by employees at month end. Both numbers are under each rate. "
+        f"▲ marks a rate over {THRESHOLD:.0%}. In a small department, one or two exits can be "
+        f"enough. The data ends in {months[-1]:%B %Y}, and recent months may still change."
+    )
+    st.altair_chart(monthly_grid(figures, theme), width="stretch")
+    with st.expander("Monthly figures as a table"):
+        st.dataframe(
+            figures,
+            hide_index=True,
+            column_config={
+                "department": "Department",
+                "month": st.column_config.DateColumn("Month", format="MMM YYYY"),
+                "voluntary": st.column_config.NumberColumn("Voluntary exits", format="%.0f"),
+                "headcount": st.column_config.NumberColumn("Employees at month end", format="%.0f"),
+                "rate": st.column_config.NumberColumn("Voluntary rate, month", format="percent"),
+                "over": st.column_config.CheckboxColumn(f"Over {THRESHOLD:.0%}"),
+            },
+        )
 
 
 def main() -> None:
@@ -37,7 +70,13 @@ def main() -> None:
         )
         st.caption(str(error))
         return
-    months = sorted(data["month"].unique())
+    months = [pd.Timestamp(month) for month in sorted(data["month"].unique())]
+    theme = "dark" if st.context.theme.type == "dark" else "light"
+    if months:
+        show_monthly(data, months, theme)
+
+    st.subheader("Trailing 12-month attrition")
+    st.caption("Exits over 12 months, so these rates are much higher than the monthly ones above.")
     if len(months) < 12:
         st.info("A trailing 12-month rate needs a year of data.")
         return
@@ -67,7 +106,6 @@ def main() -> None:
     if pd.isna(now["rate"]):
         st.info("No one matches these filters in the 12 months chosen.")
 
-    theme = "dark" if st.context.theme.type == "dark" else "light"
     st.subheader("Trend")
     st.altair_chart(trend(figures, theme), width="stretch")
 
