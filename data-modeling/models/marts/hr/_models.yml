@@ -415,6 +415,68 @@ models:
         data_tests:
           - not_null
 
+  - name: fct_rehire_period
+    description: >
+      One row per employment record that belongs, or may belong, to someone with more than one.
+      Nobody else is in it. A rehire gets a new employee ID, so records are linked on name and home
+      email. Employments that ended before 2022 were not migrated, so early rehires may be missing.
+      The records do not say what kind of worker someone is, so contractors and interns cannot be
+      told apart. Sensitive: it holds names, and published files have no access control.
+    config:
+      group: hr
+      meta:
+        primary_domain: hr
+        sensitivity: [personal]
+    columns:
+      - name: employee_id
+        description: Employment record.
+        config:
+          meta:
+            sensitivity: [personal]
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_employee')
+                field: employee_id
+      - name: person_key
+        description: >
+          The person, as the employee ID of their earliest record here. Confirmed records of one
+          person share it. A record to check always has its own, so it is never merged.
+        config:
+          meta:
+            sensitivity: [personal]
+        data_tests:
+          - not_null
+      - name: match_status
+        description: >
+          confirmed: shares both name and home email with another record, ignoring capitals and
+          outer spaces, and no such periods overlap. to_check: shares only the name or only the
+          home email, or the periods overlap, so a person must decide. Two confirmed people can
+          still share a name.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [confirmed, to_check]
+      - name: first_name
+        description: First name, as on this record.
+        config:
+          meta:
+            sensitivity: [personal]
+      - name: last_name
+        description: Last name, as on this record.
+        config:
+          meta:
+            sensitivity: [personal]
+      - name: hire_date
+        description: First day of this employment.
+        data_tests:
+          - not_null
+      - name: termination_date
+        description: Last day employed; empty while employed.
+
   - name: fct_compensation
     description: >
       One row per salary of an employment record. Sensitive: published files have no access

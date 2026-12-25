@@ -1,0 +1,64 @@
+version: 2
+
+unit_tests:
+  - name: rehire_periods_link_only_certain_matches
+    description: >
+      A1 to A3 are one person, back the day after leaving and again later. B shares only a name with
+      different emails, C a name without emails, D only an email. E overlaps by a day, which also
+      puts E3 in doubt. F was never ended. G has one record. The empty emails of H match nothing.
+    model: fct_rehire_period
+    given:
+      - input: ref('stg_hris__employee')
+        rows:
+          - {employee_id: A1, first_name: "Ada", last_name: Lee, personal_email: "a@example.com"}
+          - {employee_id: A2, first_name: " ada", last_name: LEE, personal_email: "A@example.com "}
+          - {employee_id: A3, first_name: "Ada", last_name: Lee, personal_email: "a@example.com"}
+          - {employee_id: B1, first_name: "Bo", last_name: Kim, personal_email: "b@example.com"}
+          - {employee_id: B2, first_name: "Bo", last_name: Kim, personal_email: "b2@example.com"}
+          - {employee_id: C1, first_name: "Cy", last_name: Roe, personal_email: null}
+          - {employee_id: C2, first_name: "Cy", last_name: Roe, personal_email: null}
+          - {employee_id: D1, first_name: "Di", last_name: Old, personal_email: "d@example.com"}
+          - {employee_id: D2, first_name: "Di", last_name: New, personal_email: "d@example.com"}
+          - {employee_id: E1, first_name: "Ed", last_name: Fox, personal_email: "e@example.com"}
+          - {employee_id: E2, first_name: "Ed", last_name: Fox, personal_email: "e@example.com"}
+          - {employee_id: E3, first_name: "Ed", last_name: Fox, personal_email: "e@example.com"}
+          - {employee_id: F1, first_name: "Flo", last_name: Day, personal_email: "f@example.com"}
+          - {employee_id: F2, first_name: "Flo", last_name: Day, personal_email: "f@example.com"}
+          - {employee_id: G1, first_name: "Gil", last_name: May, personal_email: null}
+          - {employee_id: H1, first_name: "Hal", last_name: Orr, personal_email: ""}
+          - {employee_id: H2, first_name: "Hana", last_name: Poe, personal_email: ""}
+      - input: ref('int_employment')
+        rows:
+          - {employee_id: A1, hire_date: "2020-01-01", termination_date: "2022-03-31"}
+          - {employee_id: A2, hire_date: "2022-04-01", termination_date: "2023-01-31"}
+          - {employee_id: A3, hire_date: "2024-01-01", termination_date: null}
+          - {employee_id: B1, hire_date: "2020-01-01", termination_date: "2022-03-31"}
+          - {employee_id: B2, hire_date: "2023-01-01", termination_date: null}
+          - {employee_id: C1, hire_date: "2020-01-01", termination_date: "2022-03-31"}
+          - {employee_id: C2, hire_date: "2023-01-01", termination_date: null}
+          - {employee_id: D1, hire_date: "2020-01-01", termination_date: "2022-03-31"}
+          - {employee_id: D2, hire_date: "2023-01-01", termination_date: null}
+          - {employee_id: E1, hire_date: "2020-01-01", termination_date: "2022-03-31"}
+          - {employee_id: E2, hire_date: "2022-03-31", termination_date: "2022-12-31"}
+          - {employee_id: E3, hire_date: "2024-01-01", termination_date: null}
+          - {employee_id: F1, hire_date: "2020-01-01", termination_date: null}
+          - {employee_id: F2, hire_date: "2023-01-01", termination_date: null}
+          - {employee_id: G1, hire_date: "2020-01-01", termination_date: null}
+          - {employee_id: H1, hire_date: "2020-01-01", termination_date: "2022-03-31"}
+          - {employee_id: H2, hire_date: "2023-01-01", termination_date: null}
+    expect:
+      rows:
+        - {employee_id: A1, person_key: A1, match_status: confirmed}
+        - {employee_id: A2, person_key: A1, match_status: confirmed}
+        - {employee_id: A3, person_key: A1, match_status: confirmed}
+        - {employee_id: B1, person_key: B1, match_status: to_check}
+        - {employee_id: B2, person_key: B2, match_status: to_check}
+        - {employee_id: C1, person_key: C1, match_status: to_check}
+        - {employee_id: C2, person_key: C2, match_status: to_check}
+        - {employee_id: D1, person_key: D1, match_status: to_check}
+        - {employee_id: D2, person_key: D2, match_status: to_check}
+        - {employee_id: E1, person_key: E1, match_status: to_check}
+        - {employee_id: E2, person_key: E2, match_status: to_check}
+        - {employee_id: E3, person_key: E3, match_status: to_check}
+        - {employee_id: F1, person_key: F1, match_status: to_check}
+        - {employee_id: F2, person_key: F2, match_status: to_check}
