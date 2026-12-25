@@ -26,7 +26,7 @@ report. That is for the finance controller and the HR lead.
 | One person is counted twice | No. All 52 have different names |
 | Moves or returns are counted as exits | None found. No leaver has a later employment record under the same name or home email |
 | Exits are recorded for people who still work here | No. All 52 records are marked as ended |
-| Finance's list holds one type of exit only | No. 43 were voluntary and 9 involuntary |
+| Finance's list holds one type of exit only | Neither type alone gives 26: HR's records hold 43 voluntary and 9 involuntary exits. The list itself was not seen |
 | Everyone is paid for some time after their last day | Not enough. With the same delay for all, of any length up to 92 days, the count is between 45 and 54 |
 
 A different delay for each person could still explain part of the gap. HR's records hold no last
@@ -36,8 +36,12 @@ paid day, so this cannot be tested here.
 
 The 52 was described as the July, August and September exits in "Figures as tables", added up.
 That table does not give 52. Each of its rows covers the 12 months ending with that month: 199,
-199 and 202, or 600 together. The monthly table higher up shows voluntary exits only, 43 for the
-quarter. No table on the page shows all exits month by month.
+199 and 202, or 600 together.
+
+The page's only single-month exit figures are in its first section, "Monthly voluntary attrition by
+department": in the chart, and in the collapsed table below it, "Monthly figures as a table". They
+cover voluntary exits only, which add up to 43 for the quarter. No table on the page shows all
+exits month by month.
 
 The total of 52 is still what HR's records hold. How it was read from the page is worth
 confirming, because anyone adding up those rows for Q4 would get a wrong number.
