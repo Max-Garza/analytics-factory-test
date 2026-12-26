@@ -7,6 +7,7 @@ views:
       - join_path: applications
         includes:
           - applied_month
+          - offer_accepted_month
           - source_channel
           - furthest_stage
           - outcome
@@ -17,6 +18,7 @@ views:
           - offer_acceptance_rate
           - hired
           - time_to_hire_days
+          - median_days_open_to_accept
       - join_path: applications.org_units
         includes:
           - org_unit_name

@@ -23,6 +23,11 @@ GROUPS = {
     "job": ("job_title", "job.job_title"),
     "location": ("location_name", "location.location_name"),
 }
+# The groupings the median time to hire is asked for by.
+MEDIAN_GROUPS = GROUPS | {
+    "department": ("department_name", "org_unit.department_name"),
+    "job family": ("job_family", "job.job_family"),
+}
 JOINS = """
     left join main_marts.dim_org_unit as org_unit on fact.org_unit_code = org_unit.org_unit_code
     left join main_marts.dim_job as job on fact.job_code = job.job_code
@@ -152,3 +157,83 @@ def test_hiring_metrics_match_the_marts(
     ).fetchall()
 
     close(by_group(rows, "hiring", member, HIRING), expected)
+
+
+@pytest.mark.parametrize("months", [YEAR, None], ids=["a year", "all months"])
+@pytest.mark.parametrize("grouping", MEDIAN_GROUPS)
+def test_median_time_to_hire_covers_every_accepted_offer(
+    grouping: str,
+    months: list[str] | None,
+    cube_query: Callable,
+    warehouse: duckdb.DuckDBPyConnection,
+) -> None:
+    """Over several months it is the median of all their offers, worked out from the dates."""
+    member, column = MEDIAN_GROUPS[grouping]
+    measures = ("median_days_open_to_accept", "offers_accepted")
+    query = {
+        "measures": [f"hiring.{name}" for name in measures],
+        "dimensions": [f"hiring.{member}"] if member else [],
+    }
+    accepted = "fact.offer_accepted_at is not null"
+    if months:
+        query["timeDimensions"] = [
+            {"dimension": "hiring.offer_accepted_month", "dateRange": months}
+        ]
+        accepted += (
+            f" and cast(fact.offer_accepted_at as date) between date '{months[0]}'"
+            f" and date '{months[1]}'"
+        )
+    else:
+        query["filters"] = [{"member": "hiring.offer_accepted_month", "operator": "set"}]
+    expected = warehouse.execute(
+        f"""
+        select
+            {column},
+            median(cast(fact.offer_accepted_at as date) - fact.requisition_opened_date),
+            count(*)
+        from main_marts.fct_application as fact
+        {JOINS}
+        where {accepted}
+        group by 1
+        """
+    ).fetchall()
+
+    assert expected
+    close(by_group(cube_query(query), "hiring", member, measures), expected)
+
+
+def test_median_time_to_hire_by_month_of_acceptance(
+    cube_query: Callable, warehouse: duckdb.DuckDBPyConnection
+) -> None:
+    """Each offer counts in its month of acceptance; the rest have no month and no median."""
+    rows = cube_query(
+        {
+            "measures": ["hiring.median_days_open_to_accept"],
+            "timeDimensions": [
+                {"dimension": "hiring.offer_accepted_month", "granularity": "month"}
+            ],
+        }
+    )
+    actual = {
+        month and month[:10]: None if median is None else float(median)
+        for month, median in (
+            (
+                row["hiring.offer_accepted_month.month"],
+                row["hiring.median_days_open_to_accept"],
+            )
+            for row in rows
+        )
+    }
+    expected = warehouse.execute(
+        """
+        select
+            strftime(offer_accepted_at, '%Y-%m-01'),
+            median(cast(offer_accepted_at as date) - requisition_opened_date)
+                filter (where offer_accepted_at is not null)
+        from main_marts.fct_application
+        group by 1
+        """
+    ).fetchall()
+
+    assert None in actual
+    assert actual == dict(expected)
