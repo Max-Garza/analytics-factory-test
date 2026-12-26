@@ -261,6 +261,10 @@ models:
               arguments:
                 to: ref('dim_location')
                 field: location_code
+      - name: requisition_opened_date
+        description: When the requisition opened.
+        data_tests:
+          - not_null
       - name: source_channel
         description: Where the applicant came from.
       - name: applied_at
@@ -285,6 +289,8 @@ models:
         description: When an offer was made.
       - name: offer_accepted_at
         description: When it was accepted.
+      - name: offer_accepted_month
+        description: First day of the month it was accepted; empty if no offer was accepted.
       - name: offer_declined_at
         description: When it was declined.
       - name: rejected_at
@@ -308,6 +314,11 @@ models:
         description: First day of that employment.
       - name: days_to_hire
         description: Days from applying to the first day of work.
+      - name: days_open_to_accept
+        description: >
+          Calendar days, weekends included, from the day the requisition opened to the day the
+          offer was accepted. Empty if no offer was accepted. Unlike days_to_hire, it starts at
+          the opening, ends at the acceptance and needs no matching employee record.
 
   - name: fct_job_assignment
     description: >

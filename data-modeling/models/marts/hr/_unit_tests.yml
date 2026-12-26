@@ -62,3 +62,51 @@ unit_tests:
         - {employee_id: E3, person_key: E3, match_status: to_check}
         - {employee_id: F1, person_key: F1, match_status: to_check}
         - {employee_id: F2, person_key: F2, match_status: to_check}
+
+  - name: days_open_to_accept_count_calendar_days
+    description: >
+      A1 is accepted late on a Monday, after a weekend and in the next month. A2 is a second hire on
+      the same requisition. A3 is accepted on the day of opening. A4 was declined and A5 has reached
+      no stage, so neither has a month or a number of days.
+    model: fct_application
+    given:
+      - input: ref('dim_date')
+        rows:
+          - {date_day: "2026-11-30"}
+      - input: ref('stg_ats__application')
+        rows:
+          - {application_id: A1, requisition_id: R1}
+          - {application_id: A2, requisition_id: R1}
+          - {application_id: A3, requisition_id: R2}
+          - {application_id: A4, requisition_id: R1}
+          - {application_id: A5, requisition_id: R1}
+      - input: ref('stg_ats__requisition')
+        rows:
+          - {requisition_id: R1, opened_date: "2024-05-31"}
+          - {requisition_id: R2, opened_date: "2024-06-30"}
+      - input: ref('int_location_alias')
+        rows: []
+      - input: ref('int_org_unit_successor')
+        rows: []
+      - input: ref('int_application_stage')
+        rows:
+          - {application_id: A1, offer_accepted_at: "2024-06-03 23:59:00"}
+          - {application_id: A2, offer_accepted_at: "2024-07-01 00:00:00"}
+          - {application_id: A3, offer_accepted_at: "2024-06-30 09:00:00"}
+          - {application_id: A4, offer_declined_at: "2024-06-03 09:00:00"}
+      - input: ref('int_hire_match')
+        rows: []
+      - input: ref('int_employment')
+        rows: []
+    expect:
+      rows:
+        - {application_id: A1, requisition_opened_date: "2024-05-31",
+           offer_accepted_month: "2024-06-01", days_open_to_accept: 3}
+        - {application_id: A2, requisition_opened_date: "2024-05-31",
+           offer_accepted_month: "2024-07-01", days_open_to_accept: 31}
+        - {application_id: A3, requisition_opened_date: "2024-06-30",
+           offer_accepted_month: "2024-06-01", days_open_to_accept: 0}
+        - {application_id: A4, requisition_opened_date: "2024-05-31",
+           offer_accepted_month: null, days_open_to_accept: null}
+        - {application_id: A5, requisition_opened_date: "2024-05-31",
+           offer_accepted_month: null, days_open_to_accept: null}
