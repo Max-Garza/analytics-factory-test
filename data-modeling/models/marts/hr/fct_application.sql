@@ -16,6 +16,7 @@ applications as (
         coalesce(successor.successor_org_unit_code, requisition.org_unit_code)
             as org_unit_code,
         requisition.job_code,
+        requisition.opened_date as requisition_opened_date,
         {{ resolve_location('spelling.location_code', 'requisition.location_text') }}
             as location_code
     from {{ ref('stg_ats__application') }} as application
@@ -36,6 +37,7 @@ select
     applications.org_unit_code,
     applications.job_code,
     applications.location_code,
+    applications.requisition_opened_date,
     applications.source_channel,
     applications.applied_at,
     stage_times.screened_at,
@@ -50,6 +52,7 @@ select
     hire_match.employee_id,
     employment.hire_date,
     cast(date_trunc('month', applications.applied_at) as date) as applied_month,
+    cast(date_trunc('month', stage_times.offer_accepted_at) as date) as offer_accepted_month,
     case
         when stage_times.offer_accepted_at is not null then 'offer_accepted'
         when stage_times.offer_extended_at is not null then 'offer_extended'
@@ -71,7 +74,12 @@ select
         else 'open'
     end as outcome,
     date_diff('day', cast(applications.applied_at as date), employment.hire_date)
-        as days_to_hire
+        as days_to_hire,
+    date_diff(
+        'day',
+        applications.requisition_opened_date,
+        cast(stage_times.offer_accepted_at as date)
+    ) as days_open_to_accept
 from applications
 cross join data_end
 left join {{ ref('int_application_stage') }} as stage_times

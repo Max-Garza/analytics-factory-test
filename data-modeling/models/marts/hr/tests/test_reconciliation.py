@@ -71,3 +71,40 @@ def test_accepted_offers_without_a_record_stay_visible(
 
     assert accepted == listed
     assert not_started > 0
+
+
+def test_days_from_opening_to_acceptance_match_source_records(
+    warehouse: duckdb.DuckDBPyConnection,
+) -> None:
+    """Every application agrees with the raw dates, and only accepted offers have days."""
+    rows = warehouse.execute(
+        """
+        with accepted as (
+            select application_id, cast(min(event_at) as date) as accepted_date
+            from raw_ats.application_event
+            where event_type = 'offer_accepted'
+            group by application_id
+        ),
+        expected as (
+            select
+                application.application_id,
+                requisition.opened_date,
+                accepted.accepted_date - requisition.opened_date as days,
+                accepted.accepted_date - (day(accepted.accepted_date) - 1)::integer as month
+            from raw_ats.application as application
+            inner join raw_ats.requisition as requisition using (requisition_id)
+            left join accepted using (application_id)
+        )
+        select
+            expected.days,
+            expected.opened_date is not distinct from actual.requisition_opened_date
+            and expected.days is not distinct from actual.days_open_to_accept
+            and expected.month is not distinct from actual.offer_accepted_month
+        from expected
+        full join main_marts.fct_application as actual using (application_id)
+        """
+    ).fetchall()
+
+    assert all(agrees for _, agrees in rows)
+    assert any(days is not None for days, _ in rows)
+    assert any(days is None for days, _ in rows)
