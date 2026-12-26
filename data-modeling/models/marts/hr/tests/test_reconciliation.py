@@ -108,3 +108,38 @@ def test_days_from_opening_to_acceptance_match_source_records(
     assert all(agrees for _, agrees in rows)
     assert any(days is not None for days, _ in rows)
     assert any(days is None for days, _ in rows)
+
+
+def test_days_from_applying_to_first_interview_match_source_records(
+    warehouse: duckdb.DuckDBPyConnection,
+) -> None:
+    """Every application agrees with the raw events, and only those interviewed have days."""
+    rows = warehouse.execute(
+        """
+        with interviewed as (
+            select application_id, cast(min(event_at) as date) as interviewed_date
+            from raw_ats.application_event
+            where event_type = 'interviewed'
+            group by application_id
+        ),
+        expected as (
+            select
+                application.application_id,
+                interviewed.interviewed_date - cast(application.applied_at as date) as days
+            from raw_ats.application as application
+            left join interviewed using (application_id)
+        )
+        select
+            expected.days,
+            expected.application_id is not null
+            and actual.application_id is not null
+            and expected.days is not distinct from actual.days_to_first_interview
+        from expected
+        full join main_marts.fct_application as actual using (application_id)
+        """
+    ).fetchall()
+
+    assert all(agrees for _, agrees in rows)
+    assert any(days is not None for days, _ in rows)
+    assert any(days is None for days, _ in rows)
+    assert all(days >= 0 for days, _ in rows if days is not None)

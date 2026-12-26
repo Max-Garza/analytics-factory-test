@@ -319,6 +319,12 @@ models:
           Calendar days, weekends included, from the day the requisition opened to the day the
           offer was accepted. Empty if no offer was accepted. Unlike days_to_hire, it starts at
           the opening, ends at the acceptance and needs no matching employee record.
+      - name: days_to_first_interview
+        description: >
+          Calendar days, weekends included, from the day the candidate applied to the day of the
+          earliest interview that took place. Empty if there was none. Scheduling an interview does
+          not count, nor does a recruiter's phone screen, which is logged as screened. Unlike
+          days_to_hire, it ends at the interview, whether or not the candidate was hired.
 
   - name: fct_job_assignment
     description: >

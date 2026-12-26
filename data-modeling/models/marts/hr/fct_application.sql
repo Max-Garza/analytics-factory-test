@@ -79,7 +79,12 @@ select
         'day',
         applications.requisition_opened_date,
         cast(stage_times.offer_accepted_at as date)
-    ) as days_open_to_accept
+    ) as days_open_to_accept,
+    date_diff(
+        'day',
+        cast(applications.applied_at as date),
+        cast(stage_times.interviewed_at as date)
+    ) as days_to_first_interview
 from applications
 cross join data_end
 left join {{ ref('int_application_stage') }} as stage_times

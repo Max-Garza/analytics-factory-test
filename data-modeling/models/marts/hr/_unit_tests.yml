@@ -110,3 +110,48 @@ unit_tests:
            offer_accepted_month: null, days_open_to_accept: null}
         - {application_id: A5, requisition_opened_date: "2024-05-31",
            offer_accepted_month: null, days_open_to_accept: null}
+
+  - name: days_to_first_interview_count_calendar_days
+    description: >
+      A1 applied late on a Friday and was interviewed early on the Monday, in the next month. A2 was
+      interviewed on the day of applying. A3 withdrew after the interview, so still has a number of
+      days. A4 was screened and scheduled but never interviewed, and A5 has reached no stage, so
+      neither has one.
+    model: fct_application
+    given:
+      - input: ref('dim_date')
+        rows:
+          - {date_day: "2026-11-30"}
+      - input: ref('stg_ats__application')
+        rows:
+          - {application_id: A1, requisition_id: R1, applied_at: "2024-05-31 23:59:00"}
+          - {application_id: A2, requisition_id: R1, applied_at: "2024-05-31 09:00:00"}
+          - {application_id: A3, requisition_id: R1, applied_at: "2024-05-31 09:00:00"}
+          - {application_id: A4, requisition_id: R1, applied_at: "2024-05-31 09:00:00"}
+          - {application_id: A5, requisition_id: R1, applied_at: "2024-05-31 09:00:00"}
+      - input: ref('stg_ats__requisition')
+        rows:
+          - {requisition_id: R1, opened_date: "2024-05-01"}
+      - input: ref('int_location_alias')
+        rows: []
+      - input: ref('int_org_unit_successor')
+        rows: []
+      - input: ref('int_application_stage')
+        rows:
+          - {application_id: A1, interviewed_at: "2024-06-03 00:01:00"}
+          - {application_id: A2, interviewed_at: "2024-05-31 17:00:00"}
+          - {application_id: A3, interviewed_at: "2024-06-10 09:00:00",
+             withdrawn_at: "2024-06-12 09:00:00"}
+          - {application_id: A4, screened_at: "2024-06-03 09:00:00",
+             interview_scheduled_at: "2024-06-05 09:00:00"}
+      - input: ref('int_hire_match')
+        rows: []
+      - input: ref('int_employment')
+        rows: []
+    expect:
+      rows:
+        - {application_id: A1, days_to_first_interview: 3}
+        - {application_id: A2, days_to_first_interview: 0}
+        - {application_id: A3, days_to_first_interview: 10}
+        - {application_id: A4, days_to_first_interview: null}
+        - {application_id: A5, days_to_first_interview: null}
