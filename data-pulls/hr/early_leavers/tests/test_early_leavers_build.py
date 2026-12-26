@@ -3,11 +3,14 @@
 from pathlib import Path
 
 import duckdb
+import pytest
 from analytics_data.published import connect
 from early_leavers_pull import early_leavers
+from early_leavers_rules import HIRE_YEARS
 
 
-def test_list_matches_the_raw_hr_records(build_dir: Path) -> None:
+@pytest.mark.parametrize("year", HIRE_YEARS)
+def test_list_matches_the_raw_hr_records(build_dir: Path, year: int) -> None:
     """Recomputed from the source tables in the warehouse, not from the marts the pull reads.
 
     The department is left out: it depends on which successors of retired teams are recorded.
@@ -15,7 +18,9 @@ def test_list_matches_the_raw_hr_records(build_dir: Path) -> None:
     with connect(build_dir / "published") as connection:
         listed = {
             (employee_id, hired, left, title, kind)
-            for employee_id, hired, left, title, _, kind in early_leavers(connection).fetchall()
+            for employee_id, hired, left, title, _, kind in early_leavers(
+                connection, year
+            ).fetchall()
         }
     with duckdb.connect(str(build_dir / "warehouse.duckdb"), read_only=True) as warehouse:
         expected = set(
@@ -33,9 +38,10 @@ def test_list_matches_the_raw_hr_records(build_dir: Path) -> None:
                     on employee.employee_id = hire.employee_id and hire.change_reason = 'hire'
                 left join raw_hris.job_profile as profile on hire.job_code = profile.job_code
                 where
-                    year(employee.hire_date) = 2025
+                    year(employee.hire_date) = ?
                     and termination.termination_date <= employee.hire_date + 90
-                """
+                """,
+                [year],
             ).fetchall()
         )
 
