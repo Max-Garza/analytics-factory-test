@@ -12,12 +12,13 @@ from early_leavers_rules import hire_window, output_file
 
 def test_hire_window_is_the_whole_year() -> None:
     """Both ends are included."""
-    assert hire_window() == (date(2025, 1, 1), date(2025, 12, 31))
+    assert hire_window(2024) == (date(2024, 1, 1), date(2024, 12, 31))
 
 
 def test_output_goes_beside_the_published_data() -> None:
-    """In a folder that git ignores."""
-    assert output_file(Path("data/published")) == Path("data/pulls/early_leavers_2025.csv")
+    """In a folder that git ignores, one file per year so that neither list replaces the other."""
+    assert output_file(Path("data/published"), 2024) == Path("data/pulls/early_leavers_2024.csv")
+    assert output_file(Path("data/published"), 2025) == Path("data/pulls/early_leavers_2025.csv")
 
 
 @pytest.fixture
@@ -62,9 +63,9 @@ def published(tmp_path: Path) -> Path:
     return folder
 
 
-def pulled(published: Path) -> dict[str, dict[str, str]]:
+def pulled(published: Path, year: int = 2025) -> dict[str, dict[str, str]]:
     """The pull's rows by employee ID, which may not repeat."""
-    target, count = run(published)
+    target, count = run(published, year)
     with target.open(encoding="utf-8", newline="") as file:
         rows = {row["employee_id"]: row for row in csv.DictReader(file)}
     assert len(rows) == count
@@ -74,6 +75,11 @@ def pulled(published: Path) -> dict[str, dict[str, str]]:
 def test_lists_those_hired_in_the_year_who_left_within_90_days(published: Path) -> None:
     """Both ends of the year and exactly 90 days count; missing details drop nobody."""
     assert set(pulled(published)) == {"E1", "E3", "E7", "E8", "E9", "E10"}
+
+
+def test_2024_lists_only_those_hired_in_2024(published: Path) -> None:
+    """E4 joined on its last day and left in 2025; E1 joined a day later, so is not on it."""
+    assert set(pulled(published, 2024)) == {"E4"}
 
 
 def test_columns_hold_the_details_asked_for_and_no_more(published: Path) -> None:
@@ -108,7 +114,7 @@ def test_no_early_leavers_still_writes_the_columns(published: Path) -> None:
         str(published / "dim_employee.parquet")
     )
 
-    target, count = run(published)
+    target, count = run(published, 2024)
 
     assert count == 0
     assert target.read_text(encoding="utf-8").startswith("employee_id,hire_date,")
@@ -128,7 +134,25 @@ def test_nothing_published_fails_and_writes_nothing(
     assert not (tmp_path / "pulls").exists()
 
 
-def test_arguments_are_refused(capsys: pytest.CaptureFixture[str]) -> None:
-    """The year and the number of days are what the request settled."""
-    assert main(["--year", "2024"]) == 2
-    assert "no arguments" in capsys.readouterr().err
+@pytest.mark.parametrize(
+    ("argv", "name"),
+    [([], "early_leavers_2025.csv"), (["--year", "2024"], "early_leavers_2024.csv")],
+)
+def test_command_writes_only_the_year_asked_for(
+    published: Path, monkeypatch: pytest.MonkeyPatch, argv: list[str], name: str
+) -> None:
+    """Without a year it is still the 2025 list."""
+    monkeypatch.setenv("ANALYTICS_PUBLISHED", str(published))
+
+    assert main(argv) == 0
+
+    assert [file.name for file in (published.parent / "pulls").iterdir()] == [name]
+
+
+def test_other_years_are_refused(capsys: pytest.CaptureFixture[str]) -> None:
+    """The rules were agreed with the requester for these years only."""
+    with pytest.raises(SystemExit) as stopped:
+        main(["--year", "2023"])
+
+    assert stopped.value.code == 2
+    assert "2023" in capsys.readouterr().err
