@@ -26,6 +26,11 @@ cubes:
         description: Month of the application, as its first day.
         sql: "CAST({CUBE}.applied_month AS TIMESTAMP)"
         type: time
+      - name: offer_accepted_month
+        description: >
+          Month the candidate accepted the offer, as its first day. Empty if no offer was accepted.
+        sql: "CAST({CUBE}.offer_accepted_month AS TIMESTAMP)"
+        type: time
       - name: source_channel
         description: Where the applicant came from.
         sql: source_channel
@@ -73,3 +78,12 @@ cubes:
         description: Average days from applying to the first day of work, for those hired.
         sql: days_to_hire
         type: avg
+      - name: median_days_open_to_accept
+        description: >
+          Median time to hire: the middle value of the calendar days from the requisition opening
+          to the offer being accepted, over every accepted offer, including people who never
+          started. Empty if there is none. Group it by offer_accepted_month, and never average it
+          over groups. Unlike time_to_hire_days, it is not an average, starts at the opening and
+          ends at the acceptance.
+        sql: "MEDIAN({CUBE}.days_open_to_accept)"
+        type: number
